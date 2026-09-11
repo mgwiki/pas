@@ -382,8 +382,9 @@ let rec check_doc_f counter gvtp gvkn th thy d =
                 not (Hashtbl.mem kl k || gvkn th k) then raise Exit else
              let p2 = trm_ftrma p in
              Hashtbl.add kl k (p, p2)
-         with Not_found ->
-               if !debug then Printf.printf "%sUnknown known %s\n" !curritem (hashval_hexstring k)
+         with exc ->
+               if !debug then Printf.printf "%sUnknown known %s\n" !curritem (hashval_hexstring k);
+               raise exc
        end
     | Docpfof (pos, p, d) ->
        if !debug then curritem := Printf.sprintf "Pfof at %d\n" pos;
