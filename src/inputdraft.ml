@@ -33,13 +33,16 @@ let input_token ch =
   try
     while true do
       let c = input_char ch in
-      if whitespace_p c || c = '%' then
+      if c = '%' then begin
+        seek_in ch (pos_in ch - 1);
+        raise Exit
+      end else if whitespace_p c then
 	raise Exit
       else
 	Buffer.add_char tokb c
     done;
     ""
-  with Exit ->
+  with Exit | End_of_file ->
     Buffer.contents tokb;;
 
 let input_token_rev_list ch =

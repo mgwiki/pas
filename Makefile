@@ -33,7 +33,7 @@ rebuild: clean pas
 # GENERAL
 
 bin/%.cmx: src/%.ml Makefile
-	$(OCAMLOPT) -I bin -I +zarith -o $@ -c $<
+	$(OCAMLOPT) -I bin -I +unix -I +zarith -o $@ -c $<
 
 bin/%.cmi: src/%.mli Makefile
 	$(OCAMLC) -I bin -I +threads -I +zarith -o $@ -c $<

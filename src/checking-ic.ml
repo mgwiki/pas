@@ -375,16 +375,17 @@ let rec check_doc_f counter gvtp gvkn th thy d =
        if not (is_norm counter p) then raise Exit else
        if get_stp_trm_raise counter [] tys p (fst thy) <> Prop then raise Exit else
        let k = tm_hashroot p in
+       let kth = hashtag (hashopair2 th k) 33l in
        let exists_fun x = (x = k) in
        begin
          try
            if not (List.exists exists_fun (snd thy)) &&
-                not (Hashtbl.mem kl k || gvkn th k) then raise Exit else
+                not (Hashtbl.mem kl k || gvkn th kth) then raise Exit else
              let p2 = trm_ftrma p in
              Hashtbl.add kl k (p, p2)
          with exc ->
-               if !debug then Printf.printf "%sUnknown known %s\n" !curritem (hashval_hexstring k);
-               raise exc
+           if !debug then Printf.printf "%sUnknown known %s\n" !curritem (hashval_hexstring k);
+           raise exc
        end
     | Docpfof (pos, p, d) ->
        if !debug then curritem := Printf.sprintf "Pfof at %d\n" pos;
