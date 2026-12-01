@@ -277,7 +277,15 @@ let input_theoryspec ch =
   | End_of_file -> close_in_noerr ch; (!thyspec,!nonce,!gamma,proph,prophrev,propownsh,proprightsh)
   | e -> close_in_noerr ch; raise e;;
 
-let input_doc_2 ch th =
+type proposition_source = {
+  name : string;
+  root : hashval;
+  statement : Logic.trm;
+  offset : int;
+  proof_range : (int * int) option;
+}
+
+let input_doc_2 ?(on_proposition = fun _ _ -> ()) ch th =
   let basec = ref 0 in
   let baseh : (string,int) Hashtbl.t = Hashtbl.create 10 in
   let paramh : (string,Logic.stp * hashval) Hashtbl.t = Hashtbl.create 100 in
@@ -305,6 +313,7 @@ let input_doc_2 ch th =
   in
   try
     while true do
+      skip_whitespace ch;
       let ps = Int64.to_int (In_channel.pos ch) in
       let l = input_token ch in
       if l = "DocumentEnd" then
@@ -411,12 +420,13 @@ let input_doc_2 ch th =
 	  (fun () ->
 	    let nm = input_token ch in
 	    if not (input_token ch = ":") then raise (Failure "bad format for prop of Known");
-	    let m = input_trm baseh trmh ch [] [] in
-	    match Checking.beta_eta_norm_fixed (ref 0) m with
+	    let statement = input_trm baseh trmh ch [] [] in
+	    match Checking.beta_eta_norm_fixed (ref 0) statement with
 	    | Some(m) ->
 		let h = Mathdata.tm_hashroot m in
 		Hashtbl.add proph nm h;
 		Hashtbl.add prophrev h nm;
+                on_proposition objhrev { name = nm; root = h; statement; offset = ps; proof_range = None };
 		doc := Logic.Docknown(ps,m)::!doc
 	    | None -> raise (Failure (Printf.sprintf "trouble normalizing Axiom %s" nm)))
       else if l = "Conj" then
@@ -437,15 +447,19 @@ let input_doc_2 ch th =
 	  (fun () ->
 	    let nm = input_token ch in
 	    if not (input_token ch = ":") then raise (Failure "bad format for prop of Thm");
-	    let m = input_trm baseh trmh ch [] [] in
+	    let statement = input_trm baseh trmh ch [] [] in
 	    if not (input_token ch = ":=") then raise (Failure "bad format for proof of Thm");
+            let proof_start = pos_in ch in
 	    let d = input_pf baseh trmh proph ch [] [] [] in
-	    match Checking.beta_eta_norm_fixed (ref 0) m with
+            let proof_length = pos_in ch - proof_start in
+	    match Checking.beta_eta_norm_fixed (ref 0) statement with
 	    | Some(m) ->
 		let h = Mathdata.tm_hashroot m in
 		Hashtbl.add proph nm h;
 		Hashtbl.add prophrev h nm;
 		Hashtbl.add thmh nm h; (* theorem: if this is a newly proven proposition, then an owner and rights will be declared *)
+                on_proposition objhrev
+                  { name = nm; root = h; statement; offset = ps; proof_range = Some (proof_start, proof_length) };
 		doc := Logic.Docpfof(ps,m,d)::!doc
 	    | None -> raise (Failure (Printf.sprintf "trouble normalizing Axiom %s" nm)))
       else

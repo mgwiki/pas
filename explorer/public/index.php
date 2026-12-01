@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require dirname(__DIR__) . '/database.php';
+require dirname(__DIR__) . '/theorem.php';
 
 const PAGE_SIZE = 30;
 const SOURCE_PREVIEW = 16000;
@@ -157,11 +158,17 @@ try {
         $theorems = rows($db, 'SELECT knownid, tmroot FROM known WHERE initpfadoc = ? ORDER BY knownid' . $limit, [$id]);
         break;
     case 'theorem':
-        $theorem = rows($db, $theoremSelect . ' WHERE k.knownid = ?', [$id])[0] ?? null;
+        $theorem = rows($db, 'SELECT k.knownid, k.tmroot, k.initpfadoc, d.name, d.contents
+                             FROM known k LEFT JOIN pfadoc d ON d.pfadocid = k.initpfadoc
+                             WHERE k.knownid = ?', [$id])[0] ?? null;
         if ($theorem === null) {
             throw new DomainException('This theorem could not be found.', 404);
         }
-        $title = 'Theorem';
+        $presentation = $theorem['contents'] === null
+            ? null
+            : theoremPresentation($theorem['tmroot'], $theorem['contents']);
+        unset($theorem['contents']);
+        $title = $presentation['name'] ?? 'Theorem';
         break;
     case 'source':
         $statement = $db->prepare('SELECT contents FROM pfadoc WHERE pfadocid = ?');
@@ -264,11 +271,35 @@ header('X-Content-Type-Options: nosniff');
           <?php theoremTable($theorems, false); pagination($view, ['id' => $id], $page, $more); ?>
         </section>
       <?php elseif ($view === 'theorem'): ?>
+        <?php if ($presentation !== null): ?>
+          <section aria-labelledby="statement">
+            <h2 id="statement">Statement</h2>
+            <p class="statement"><code><?= h($presentation['statement']) ?></code></p>
+          </section>
+          <?php if ($presentation['proof'] !== null): ?>
+            <details class="proof">
+              <summary>Proof source</summary>
+              <pre tabindex="0" aria-label="Proof source"><code><?= h($presentation['proof']) ?></code></pre>
+              <?php if ($presentation['truncated']): ?>
+                <p><a href="<?= h(url('source', ['id' => $theorem['initpfadoc']])) ?>">Download the complete proof file</a></p>
+              <?php endif; ?>
+            </details>
+          <?php else: ?>
+            <p class="intro">The source declares this proposition as <code>Known</code>.</p>
+          <?php endif; ?>
+        <?php else: ?>
+          <p class="intro">The statement could not be recovered from the source document.</p>
+        <?php endif; ?>
         <dl class="facts">
           <dt>Known ID</dt><dd><code><?= h($theorem['knownid']) ?></code></dd>
           <dt>Term root</dt><dd><code><?= h($theorem['tmroot']) ?></code></dd>
           <dt>First recorded in</dt>
-          <dd><a href="<?= h(url('document', ['id' => $theorem['initpfadoc']])) ?>"><?= h($theorem['name'] ?? $theorem['initpfadoc']) ?></a></dd>
+          <dd>
+            <a href="<?= h(url('document', ['id' => $theorem['initpfadoc']])) ?>"><?= h($theorem['name'] ?? $theorem['initpfadoc']) ?></a>
+            <?php if ($presentation !== null): ?>
+              <span class="source-line">line <?= $presentation['line'] ?></span>
+            <?php endif; ?>
+          </dd>
         </dl>
       <?php endif; ?>
     <?php endif; ?>

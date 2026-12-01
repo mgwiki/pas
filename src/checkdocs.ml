@@ -271,9 +271,92 @@ let checkpfgdocs_main oc mar hr =
         (try close_lookup () with _ -> ());
         Printexc.raise_with_backtrace exn backtrace);;
 
-begin
+let format_statement names statement =
+  let open Logic in
+  let buffer = Buffer.create 128 in
+  let add = Buffer.add_string buffer in
+  let grouped needed render =
+    if needed then add "(";
+    render ();
+    if needed then add ")"
+  in
+  let rec typ nested = function
+    | Base 0 -> add "set"
+    | Base i -> add ("base" ^ string_of_int i)
+    | Prop -> add "Prop"
+    | TpArr (a, b) ->
+        grouped nested (fun () -> typ true a; add " → "; typ false b)
+  in
+  let rec term variables precedence = function
+    | DB (_, index) ->
+        add (List.nth variables index)
+    | TmH (_, root) ->
+        add (match Hashtbl.find_opt names root with
+             | Some name -> name
+             | None -> "#" ^ hashval_hexstring root)
+    | Prim (_, 2) -> add "∅"
+    | Prim (_, index) -> add ("Prim" ^ string_of_int index)
+    | Ap (_, Ap (_, Prim (_, 1), left), right) ->
+        infix variables precedence 2 " ∈ " left right
+    | Ap (_, fn, arg) ->
+        grouped (precedence > 3) (fun () ->
+          term variables 3 fn; add " "; term variables 4 arg)
+    | Lam (_, a, body) -> binder variables precedence "λ" a body
+    | All (_, a, body) -> binder variables precedence "∀" a body
+    | Ex (_, a, body) -> binder variables precedence "∃" a body
+    | Imp (_, left, right) ->
+        grouped (precedence > 1) (fun () ->
+          term variables 2 left; add " → "; term variables 1 right)
+    | Eq (_, _, left, right) ->
+        infix variables precedence 2 " = " left right
+  and infix variables precedence level operator left right =
+    grouped (precedence > level) (fun () ->
+      term variables (level + 1) left; add operator; term variables (level + 1) right)
+  and binder variables precedence symbol a body =
+    let variable = "x" ^ string_of_int (List.length variables) in
+    grouped (precedence > 0) (fun () ->
+      add symbol; add variable; add " : "; typ false a; add ". ";
+      term (variable :: variables) 0 body)
+  in
+  term [] 0 statement;
+  Buffer.contents buffer
+
+let print_theorem root file =
+  let root = hexstring_hashval root in
+  let first_known = ref None in
+  let exception Found of (proposition_source * string) in
+  let on_proposition names proposition =
+    if proposition.root = root then
+      match proposition.proof_range with
+      | Some _ -> raise (Found (proposition, format_statement names proposition.statement))
+      | None when !first_known = None ->
+          first_known := Some (proposition, format_statement names proposition.statement)
+      | None -> ()
+  in
+  let result =
+    try
+      In_channel.with_open_bin file (fun input ->
+        let rec scan () =
+          match (try Some (input_token input) with End_of_file -> None) with
+          | None -> !first_known
+          | Some "Document" ->
+              if input_token input <> theory_id then failwith "Only HOTG documents are supported";
+              ignore (input_doc_2 ~on_proposition input th);
+              scan ()
+          | Some _ -> failwith "Document does not begin with Document"
+        in
+        scan ())
+    with Found result -> Some result
+  in
+  match result with
+  | None -> exit 1
+  | Some (proposition, statement) ->
+      let start, length = Option.value ~default:(0, 0) proposition.proof_range in
+      Printf.printf "%d %d %d\n%s\n%s\n" proposition.offset start length proposition.name statement
+
+let () =
   let usage oc =
-    Printf.fprintf oc "Usage: pas [-pfg | -pfgdebug | -marshal] FILE...\n"
+    Printf.fprintf oc "Usage: pas [-pfg | -pfgdebug | -marshal] FILE...\n       pas -theorem TERM_ROOT FILE.pfg\n"
   in
   match Array.to_list Sys.argv with
   | [_; ("-h" | "--help")] -> usage stdout
@@ -282,7 +365,7 @@ begin
       debug := true;
       checkpfgdocs_main stdout false files
   | _ :: "-marshal" :: (_ :: _ as files) -> checkpfgdocs_main stdout true files
+  | [_; "-theorem"; root; file] -> print_theorem root file
   | _ :: file :: files when not (String.starts_with ~prefix:"-" file) ->
       checkdocs2_main stdout (file :: files)
   | _ -> usage stderr; exit 2
-end;;

@@ -90,7 +90,7 @@ h1, h2 { line-height: 1.2; overflow-wrap: anywhere; }
 h1 { margin: 0 0 .6rem; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.045em; }
 h2 { margin: 0 0 .85rem; font-size: 1.28rem; }
 .intro { margin: 0 0 1.25rem; color: var(--muted); overflow-wrap: anywhere; }
-.table-wrap, .facts, .empty, pre {
+.table-wrap, .facts, .empty, .statement, pre {
     border: 1px solid var(--line);
     border-radius: .55rem;
     background: var(--paper);
@@ -115,6 +115,12 @@ tbody tr:hover { background: #f8faff; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 section { margin-top: 2rem; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.statement { margin: 0 0 1rem; padding: 1rem; overflow-wrap: anywhere; }
+.statement code { font-size: 1.08rem; }
+.proof { margin: 1.2rem 0; }
+.proof summary { color: var(--accent); cursor: pointer; font-weight: 650; }
+.proof pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.source-line { margin-inline-start: .5rem; color: var(--muted); }
 pre {
     overflow: auto;
     max-height: 28rem;

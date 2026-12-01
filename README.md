@@ -68,9 +68,14 @@ CREATE TABLE known (
 
 The PHP explorer lists imported documents and known theorems, searches by
 filename or full hash, and links theorem records to their originating proof
-files. The document view previews the stored source and offers the complete
-`.pfg` as a download. The schema stores theorem hashes and provenance, while
-the original declarations and proof terms are available in the document source.
+files. The theorem view shows the declaration name, a formatted statement,
+and the original proof text when the originating file contains a proof. The
+document view previews the stored source and offers the complete `.pfg` as a
+download.
+
+Build `pas` before starting the explorer. The explorer uses it to find the
+statement by term root in the stored source, so existing imports work as-is.
+Set `PFA_PAS_BIN` if the executable is installed outside the repository root.
 
 Use PHP 8.0 or later with the `pdo_mysql` extension. Create a separate database
 account and grant it read access to the two explorer tables.

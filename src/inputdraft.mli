@@ -15,7 +15,16 @@ val input_theoryspec : in_channel -> theoryspec * hashval option * addr option
     * (hashval,payaddr) Hashtbl.t
     * (bool * hashval,payaddr * (int64 option)) Hashtbl.t
 
-val input_doc_2 : in_channel -> hashval option -> doc * hashval option * addr option
+type proposition_source = {
+  name : string;
+  root : hashval;
+  statement : trm;
+  offset : int;
+  proof_range : (int * int) option;
+}
+
+val input_doc_2 : ?on_proposition:((hashval,string) Hashtbl.t -> proposition_source -> unit) ->
+    in_channel -> hashval option -> doc * hashval option * addr option
     * (string,stp * hashval) Hashtbl.t
     * (hashval,string) Hashtbl.t
     * (string,hashval) Hashtbl.t
