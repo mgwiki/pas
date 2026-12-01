@@ -63,3 +63,32 @@ CREATE TABLE known (
   FOREIGN KEY (initpfadoc) REFERENCES pfadoc (pfadocid)
 ) ENGINE=InnoDB;
 ```
+
+## Web explorer
+
+The PHP explorer lists imported documents and known theorems, searches by
+filename or full hash, and links theorem records to their originating proof
+files. The document view previews the stored source and offers the complete
+`.pfg` as a download. The schema stores theorem hashes and provenance, while
+the original declarations and proof terms are available in the document source.
+
+Use PHP 8.0 or later with the `pdo_mysql` extension. Create a separate database
+account and grant it read access to the two explorer tables.
+
+```sql
+GRANT SELECT ON pfa.pfadoc TO 'pfa_explorer'@'localhost';
+GRANT SELECT ON pfa.known TO 'pfa_explorer'@'localhost';
+```
+
+Set `PFA_DB_USER` and supply `PFA_DB_PASSWORD` through the server environment.
+The default DSN is `mysql:host=localhost;dbname=pfa;charset=utf8mb4`. Set
+`PFA_DB_DSN` to override it, for example to use a custom Unix socket.
+
+```sh
+PFA_DB_USER=pfa_explorer php -S 127.0.0.1:8080 -t explorer/public
+```
+
+Open [the local explorer](http://127.0.0.1:8080/). For a web server running PHP,
+set its document root to `explorer/public` and import proof files with `pas`
+to populate the library. The explorer’s navigation is based on the
+[Proofgold Lava explorer](https://github.com/ckaliszyk/proofgold-lava/tree/main/explorer).
